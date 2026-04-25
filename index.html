@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f0f1a">
+<title>Arbeitskalender</title>
+<link rel="manifest" id="manifest-placeholder">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 50%, #16213e 100%);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: #e2e8f0; padding: 20px 14px 40px;
+  background-attachment: fixed;
+}
+.app { max-width: 480px; margin: 0 auto; }
+h1 {
+  text-align: center; font-size: 26px; font-weight: 900;
+  background: linear-gradient(90deg, #60a5fa, #a78bfa);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  letter-spacing: -1px; margin-bottom: 4px;
+}
+.subtitle { text-align: center; color: #94a3b8; font-size: 12px; margin-bottom: 16px; }
+
+.install-banner {
+  background: linear-gradient(135deg, rgba(16,185,129,0.15), rgba(59,130,246,0.15));
+  border: 1px solid rgba(16,185,129,0.4); border-radius: 12px;
+  padding: 12px 14px; margin-bottom: 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.install-text { font-size: 13px; color: #a7f3d0; font-weight: 600; }
+.install-sub  { font-size: 11px; color: #6ee7b7; margin-top: 2px; }
+.install-btn {
+  background: linear-gradient(135deg, #10B981, #3B82F6);
+  border: none; border-radius: 9px; padding: 9px 16px;
+  cursor: pointer; color: #fff; font-weight: 700; font-size: 13px;
+  white-space: nowrap; flex-shrink: 0;
+}
+.install-btn:active { transform: scale(0.95); }
+
+.state-bar {
+  background: #1e2130; border-radius: 10px; padding: 10px 12px;
+  margin-bottom: 14px; display: flex; align-items: center; gap: 10px;
+}
+.state-bar label { font-size: 12px; color: #94a3b8; white-space: nowrap; }
+.state-select {
+  flex: 1; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 8px; padding: 6px 10px; color: #e2e8f0;
+  font-size: 13px; font-family: inherit; outline: none; cursor: pointer;
+}
+
+/* Export/Import Bar */
+.backup-bar {
+  background: #1e2130; border-radius: 10px; padding: 10px 12px;
+  margin-bottom: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.backup-title { font-size: 12px; color: #94a3b8; width: 100%; margin-bottom: 4px; }
+.backup-btn {
+  flex: 1; border: none; border-radius: 8px; padding: 9px 10px;
+  cursor: pointer; font-weight: 700; font-size: 12px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  transition: all 0.15s; min-width: 120px;
+}
+.backup-btn:active { transform: scale(0.95); }
+.btn-export {
+  background: linear-gradient(135deg, rgba(96,165,250,0.2), rgba(96,165,250,0.1));
+  border: 1px solid rgba(96,165,250,0.4); color: #60a5fa;
+}
+.btn-import {
+  background: linear-gradient(135deg, rgba(167,139,250,0.2), rgba(167,139,250,0.1));
+  border: 1px solid rgba(167,139,250,0.4); color: #a78bfa;
+}
+#import-file { display: none; }
+
+.tabs { display: flex; background: #1e2130; border-radius: 12px; padding: 4px; margin-bottom: 20px; gap: 4px; }
+.tab { flex: 1; padding: 11px 0; border: none; border-radius: 9px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s; color: #94a3b8; background: transparent; }
+.tab.active { background: linear-gradient(135deg, #3B82F6, #8B5CF6); color: #fff; }
+
+.month-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.nav-btn {
+  background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 10px; width: 42px; height: 42px; cursor: pointer; color: #e2e8f0;
+  font-size: 22px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.nav-btn:active { background: rgba(255,255,255,0.15); transform: scale(0.93); }
+.month-label { font-size: 20px; font-weight: 800; color: #e2e8f0; text-align: center; }
+
+.day-headers { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-bottom: 3px; }
+.day-header { text-align: center; font-size: 11px; font-weight: 700; padding: 3px 0; color: #94a3b8; }
+.day-header.weekend { color: #f87171; }
+
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cell {
+  border-radius: 10px; padding: 4px 2px; text-align: center; cursor: pointer;
+  background: rgba(255,255,255,0.04); border: 2px solid transparent;
+  min-height: 54px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 1px;
+  user-select: none; position: relative; transition: transform 0.1s;
+}
+.cell.empty { background: transparent; cursor: default; pointer-events: none; }
+.cell.weekend { background: rgba(255,255,255,0.02); }
+.cell.today { border-color: #a78bfa !important; }
+.cell.selected { background: rgba(96,165,250,0.2) !important; border-color: #60a5fa !important; }
+.cell:active:not(.empty) { transform: scale(0.91); }
+.cell-day { font-size: 12px; font-weight: 500; color: #cbd5e1; line-height: 1; }
+.cell-day.weekend { color: #f87171; }
+.cell-day.today-text { color: #a78bfa; font-weight: 800; }
+.cell-emoji { font-size: 13px; line-height: 1; }
+.cell-note-dot { width: 5px; height: 5px; border-radius: 50%; background: #fbbf24; position: absolute; bottom: 3px; right: 3px; }
+
+.picker {
+  margin-top: 16px; background: #1e2130; border-radius: 16px;
+  padding: 14px; border: 1px solid rgba(96,165,250,0.2);
+  animation: slideUp 0.2s ease;
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.picker-date { font-size: 14px; color: #60a5fa; font-weight: 700; text-align: center; margin-bottom: 6px; }
+.picker-holiday {
+  font-size: 12px; color: #c084fc; text-align: center;
+  margin-bottom: 10px; background: rgba(192,132,252,0.1);
+  border-radius: 8px; padding: 5px 10px;
+}
+.cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.cat-btn {
+  border-radius: 10px; padding: 10px 5px; cursor: pointer; color: #e2e8f0;
+  font-weight: 600; font-size: 12px; border: 2px solid;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; transition: all 0.15s;
+}
+.cat-btn:active { transform: scale(0.93); }
+.cat-btn .cat-emoji { font-size: 20px; }
+.cat-btn.active-cat { outline: 3px solid #fff; outline-offset: 1px; }
+.cat-btn.delete { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1); color: #94a3b8; }
+
+.comment-label { font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
+.comment-box {
+  width: 100%; background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.15); border-radius: 10px;
+  padding: 10px 12px; color: #e2e8f0; font-size: 14px;
+  font-family: inherit; resize: none; outline: none; min-height: 70px;
+}
+.comment-box:focus { border-color: rgba(96,165,250,0.5); }
+.comment-box::placeholder { color: #475569; }
+.save-btn {
+  width: 100%; margin-top: 10px;
+  background: linear-gradient(135deg, #3B82F6, #8B5CF6);
+  border: none; border-radius: 10px; padding: 12px;
+  cursor: pointer; color: #fff; font-weight: 700; font-size: 14px;
+}
+.save-btn:active { transform: scale(0.97); opacity: 0.9; }
+
+.holiday-list {
+  margin-top: 14px; background: rgba(192,132,252,0.07);
+  border: 1px solid rgba(192,132,252,0.2); border-radius: 12px; padding: 12px;
+}
+.holiday-list-title { font-size: 11px; font-weight: 700; color: #c084fc; margin-bottom: 8px; letter-spacing: 0.5px; text-transform: uppercase; }
+.holiday-item { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 12px; }
+.holiday-item:last-child { border-bottom: none; }
+.holiday-name { color: #e2e8f0; }
+.holiday-date { color: #94a3b8; }
+
+.month-stats { margin-top: 14px; display: flex; gap: 7px; flex-wrap: wrap; }
+.stat-badge { border-radius: 8px; padding: 5px 11px; font-size: 12px; display: flex; align-items: center; gap: 5px; border: 1px solid; }
+
+.year-nav { display: flex; align-items: center; justify-content: center; gap: 20px; margin-bottom: 24px; }
+.year-label { font-size: 24px; font-weight: 900; color: #e2e8f0; min-width: 70px; text-align: center; }
+.total-card {
+  background: linear-gradient(135deg, rgba(96,165,250,0.12), rgba(167,139,250,0.12));
+  border: 1px solid rgba(96,165,250,0.3); border-radius: 16px;
+  padding: 20px; text-align: center; margin-bottom: 18px;
+}
+.total-num { font-size: 40px; font-weight: 900; color: #60a5fa; }
+.total-label { color: #94a3b8; font-size: 14px; margin-top: 2px; }
+.stat-bar-item { background: #1e2130; border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; }
+.stat-bar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.stat-bar-left { display: flex; align-items: center; gap: 10px; }
+.stat-bar-emoji { font-size: 22px; }
+.stat-bar-name { font-weight: 700; font-size: 15px; }
+.stat-bar-right { text-align: right; }
+.stat-bar-count { font-size: 24px; font-weight: 800; }
+.stat-bar-sub { font-size: 11px; color: #64748b; }
+.bar-track { background: rgba(255,255,255,0.06); border-radius: 6px; height: 8px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 6px; transition: width 0.7s ease; }
+.bar-pct { font-size: 11px; color: #64748b; margin-top: 4px; text-align: right; }
+.empty-state { text-align: center; color: #64748b; padding: 40px 20px; }
+.empty-emoji { font-size: 48px; margin-bottom: 12px; }
+.section-title { font-size: 12px; font-weight: 700; color: #94a3b8; letter-spacing: 0.8px; text-transform: uppercase; margin: 24px 0 12px; }
+.month-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.month-card { background: #1e2130; border-radius: 11px; padding: 10px; border: 1px solid rgba(255,255,255,0.06); }
+.month-card.empty-month { opacity: 0.4; background: rgba(255,255,255,0.02); }
+.month-card-name { font-size: 11px; font-weight: 700; color: #94a3b8; margin-bottom: 6px; }
+.month-badges { display: flex; flex-wrap: wrap; gap: 3px; }
+.mbadge { font-size: 10px; border-radius: 5px; padding: 2px 5px; border: 1px solid; }
+
+.toast {
+  position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+  background: #10B981; color: #fff; padding: 10px 22px;
+  border-radius: 20px; font-weight: 700; font-size: 14px;
+  z-index: 999; animation: fadeInOut 2.2s ease forwards; white-space: nowrap;
+}
+.toast.error { background: #EF4444; }
+@keyframes fadeInOut {
+  0%   { opacity:0; transform:translateX(-50%) translateY(10px); }
+  15%  { opacity:1; transform:translateX(-50%) translateY(0); }
+  80%  { opacity:1; }
+  100% { opacity:0; }
+}
+.footer { text-align: center; margin-top: 28px; color: #334155; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>📅 Arbeitskalender</h1>
+  <p class="subtitle">Büro · Home Office · Krank · Urlaub · Feiertage</p>
+
+  <div id="install-banner" style="display:none" class="install-banner">
+    <div>
+      <div class="install-text">📲 Als App installieren</div>
+      <div class="install-sub">Zum Startbildschirm hinzufügen</div>
+    </div>
+    <button class="install-btn" onclick="installApp()">Installieren</button>
+  </div>
+
+  <div class="state-bar">
+    <label>🗺 Bundesland:</label>
+    <select class="state-select" id="state-select" onchange="onStateChange()">
+      <option value="all">Alle (bundesweit)</option>
+      <option value="BW">Baden-Württemberg</option>
+      <option value="BY">Bayern</option>
+      <option value="BE">Berlin</option>
+      <option value="BB">Brandenburg</option>
+      <option value="HB">Bremen</option>
+      <option value="HH">Hamburg</option>
+      <option value="HE">Hessen</option>
+      <option value="MV">Mecklenburg-Vorpommern</option>
+      <option value="NI">Niedersachsen</option>
+      <option value="NW">Nordrhein-Westfalen</option>
+      <option value="RP">Rheinland-Pfalz</option>
+      <option value="SL">Saarland</option>
+      <option value="SN">Sachsen</option>
+      <option value="ST">Sachsen-Anhalt</option>
+      <option value="SH">Schleswig-Holstein</option>
+      <option value="TH">Thüringen</option>
+    </select>
+  </div>
+
+  <!-- Export / Import -->
+  <div class="backup-bar">
+    <div class="backup-title">💾 Datensicherung – damit deine Daten nie verloren gehen</div>
+    <button class="backup-btn btn-export" onclick="exportData()">📤 Exportieren</button>
+    <button class="backup-btn btn-import" onclick="document.getElementById('import-file').click()">📥 Importieren</button>
+    <input type="file" id="import-file" accept=".json" onchange="importData(event)">
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchView('calendar')" id="tab-calendar">🗓 Kalender</button>
+    <button class="tab" onclick="switchView('stats')" id="tab-stats">📊 Statistik</button>
+  </div>
+
+  <div id="view-calendar"></div>
+  <div id="view-stats" style="display:none"></div>
+
+  <p class="footer">Daten werden lokal auf deinem Gerät gespeichert</p>
+</div>
+
+<script>
+const CATS = [
+  { key:"buro",     label:"Büro",        emoji:"🏢", color:"#3B82F6" },
+  { key:"ho",       label:"Home Office", emoji:"🏠", color:"#10B981" },
+  { key:"krank",    label:"Krank",       emoji:"🤒", color:"#EF4444" },
+  { key:"urlaub",   label:"Urlaub",      emoji:"🌴", color:"#F59E0B" },
+  { key:"feiertag", label:"Feiertag",    emoji:"🎉", color:"#8B5CF6" },
+  { key:"frei",     label:"Frei",        emoji:"😴", color:"#6B7280" },
+];
+const MONTHS = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+const DAYS   = ["Mo","Di","Mi","Do","Fr","Sa","So"];
+const today  = new Date();
+let deferredPrompt = null;
+let holidayCache = {};
+
+let state = {
+  view: "calendar",
+  calYear: today.getFullYear(), calMonth: today.getMonth(),
+  statsYear: today.getFullYear(),
+  selected: null,
+  bundesland: "all",
+  data: {}
+};
+
+// ── Easter / Holidays ─────────────────────────────────────────────────
+function easterSunday(y) {
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25);
+  const g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4;
+  const l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+  const month=Math.floor((h+l-7*m+114)/31)-1, day=((h+l-7*m+114)%31)+1;
+  return {month,day};
+}
+function fmtKey(y,m,d){ return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+function addDays(y,m,d,n){ const dt=new Date(y,m,d+n); return {y:dt.getFullYear(),m:dt.getMonth(),d:dt.getDate()}; }
+
+function getHolidays(year, bl) {
+  const {month:em,day:ed}=easterSunday(year);
+  const gf=addDays(year,em,ed,-2), em1=addDays(year,em,ed,1);
+  const asc=addDays(year,em,ed,39), pf1=addDays(year,em,ed,49), pf2=addDays(year,em,ed,50);
+  const cc=addDays(year,em,ed,60);
+
+  const nat=[
+    {name:"Neujahr",key:fmtKey(year,0,1)},
+    {name:"Karfreitag",key:fmtKey(gf.y,gf.m,gf.d)},
+    {name:"Ostersonntag",key:fmtKey(year,em,ed)},
+    {name:"Ostermontag",key:fmtKey(em1.y,em1.m,em1.d)},
+    {name:"Tag der Arbeit",key:fmtKey(year,4,1)},
+    {name:"Christi Himmelfahrt",key:fmtKey(asc.y,asc.m,asc.d)},
+    {name:"Pfingstsonntag",key:fmtKey(pf1.y,pf1.m,pf1.d)},
+    {name:"Pfingstmontag",key:fmtKey(pf2.y,pf2.m,pf2.d)},
+    {name:"Tag der Deutschen Einheit",key:fmtKey(year,9,3)},
+    {name:"1. Weihnachtstag",key:fmtKey(year,11,25)},
+    {name:"2. Weihnachtstag",key:fmtKey(year,11,26)},
+  ];
+  const extra=[];
+  const add=(name,m,d)=>extra.push({name,key:fmtKey(year,m-1,d)});
+  const addE=(name,r)=>{const x=addDays(year,em,ed,r);extra.push({name,key:fmtKey(x.y,x.m,x.d)});};
+
+  if(bl==='BW'){add("Heilige Drei Könige",1,6);addE("Fronleichnam",60);add("Allerheiligen",11,1);}
+  if(bl==='BY'){add("Heilige Drei Könige",1,6);addE("Fronleichnam",60);add("Mariä Himmelfahrt",8,15);add("Allerheiligen",11,1);}
+  if(bl==='BE'){add("Frauentag",3,8);}
+  if(bl==='BB'||bl==='HB'||bl==='HH'||bl==='MV'||bl==='NI'||bl==='SH'){add("Reformationstag",10,31);}
+  if(bl==='HE'){addE("Fronleichnam",60);}
+  if(bl==='NW'){addE("Fronleichnam",60);add("Allerheiligen",11,1);}
+  if(bl==='RP'){addE("Fronleichnam",60);add("Allerheiligen",11,1);}
+  if(bl==='SL'){addE("Fronleichnam",60);add("Mariä Himmelfahrt",8,15);add("Allerheiligen",11,1);}
+  if(bl==='SN'){add("Reformationstag",10,31);const r=getRepentanceDay(year);add("Buß- und Bettag",r.month+1,r.day);}
+  if(bl==='ST'){add("Heilige Drei Könige",1,6);add("Reformationstag",10,31);}
+  if(bl==='TH'){add("Reformationstag",10,31);add("Weltkindertag",9,20);}
+
+  const map={};
+  [...nat,...extra].forEach(h=>{ if(!map[h.key]) map[h.key]=h.name; });
+  return map;
+}
+function getRepentanceDay(year){
+  const nov23=new Date(year,10,23),dow=nov23.getDay();
+  const offset=dow===3?0:(dow<3?dow+4:7-(dow-3));
+  const d=new Date(year,10,23-offset);
+  return {month:d.getMonth(),day:d.getDate()};
+}
+function getHolidaysForYear(y){
+  const ck=y+'_'+state.bundesland;
+  if(!holidayCache[ck]) holidayCache[ck]=getHolidays(y,state.bundesland);
+  return holidayCache[ck];
+}
+
+// ── Storage ───────────────────────────────────────────────────────────
+function loadData(){
+  try {
+    const v2=localStorage.getItem("arbeitskalender_v2");
+    if(v2){state.data=JSON.parse(v2);}
+    else{
+      const v1=localStorage.getItem("arbeitskalender_v1");
+      if(v1){
+        const old=JSON.parse(v1);
+        Object.entries(old).forEach(([k,v])=>{
+          state.data[k]={cat:typeof v==='string'?v:(v.cat||null),note:v.note||""};
+        });
+        save();
+      }
+    }
+    const bl=localStorage.getItem("arbeitskalender_bundesland");
+    if(bl){state.bundesland=bl;document.getElementById('state-select').value=bl;}
+  }catch(e){}
+}
+function save(){
+  try{localStorage.setItem("arbeitskalender_v2",JSON.stringify(state.data));}catch(e){}
+}
+function saveBundesland(){
+  try{localStorage.setItem("arbeitskalender_bundesland",state.bundesland);}catch(e){}
+}
+
+// ── Export / Import ───────────────────────────────────────────────────
+function exportData(){
+  const count=Object.keys(state.data).length;
+  if(count===0){showToast('⚠️ Keine Daten zum Exportieren!','error');return;}
+  const payload={
+    version:2,
+    exportedAt:new Date().toISOString(),
+    bundesland:state.bundesland,
+    data:state.data
+  };
+  const json=JSON.stringify(payload,null,2);
+  const blob=new Blob([json],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  const dateStr=new Date().toISOString().slice(0,10);
+  a.href=url; a.download=`arbeitskalender_backup_${dateStr}.json`;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+  showToast(`✅ ${count} Einträge exportiert!`);
+}
+
+function importData(event){
+  const file=event.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const payload=JSON.parse(e.target.result);
+      let importedData={};
+      // Support both formats
+      if(payload.data && typeof payload.data==='object'){
+        importedData=payload.data;
+      } else if(typeof payload==='object'){
+        // Maybe it's raw data directly
+        importedData=payload;
+      }
+      // Merge: imported data wins over existing
+      const before=Object.keys(state.data).length;
+      state.data={...state.data,...importedData};
+      const after=Object.keys(state.data).length;
+      const added=after-before;
+      save();
+      render();
+      showToast(`✅ ${Object.keys(importedData).length} Einträge importiert!`);
+    }catch(err){
+      showToast('❌ Datei ungültig!','error');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value=''; // reset so same file can be imported again
+}
+
+// ── PWA ───────────────────────────────────────────────────────────────
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();deferredPrompt=e;
+  document.getElementById('install-banner').style.display='flex';
+});
+window.addEventListener('appinstalled',()=>{
+  document.getElementById('install-banner').style.display='none';
+  showToast('✅ App installiert!');
+});
+function installApp(){
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(c=>{if(c.outcome==='accepted')showToast('✅ Wird installiert...');deferredPrompt=null;});
+  }
+}
+if('serviceWorker'in navigator){
+  const sw=`self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>clients.claim());self.addEventListener('fetch',e=>e.respondWith(fetch(e.request).catch(()=>new Response(''))));`;
+  navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw],{type:'application/javascript'}))).catch(()=>{});
+}
+const manifest={name:"Arbeitskalender",short_name:"Kalender",start_url:".",display:"standalone",background_color:"#0f0f1a",theme_color:"#0f0f1a",icons:[{src:"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231a1a2e'/><text y='.9em' font-size='80'>📅</text></svg>",sizes:"192x192",type:"image/svg+xml"}]};
+document.getElementById('manifest-placeholder').href=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'}));
+
+// ── Helpers ───────────────────────────────────────────────────────────
+function key(y,m,d){return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;}
+function daysInMonth(y,m){return new Date(y,m+1,0).getDate();}
+function firstDayOfMonth(y,m){let d=new Date(y,m,1).getDay();return d===0?6:d-1;}
+function isWeekend(y,m,d){const day=new Date(y,m,d).getDay();return day===0||day===6;}
+function isToday(y,m,d){return y===today.getFullYear()&&m===today.getMonth()&&d===today.getDate();}
+function getCat(k){return CATS.find(c=>c.key===k);}
+function showToast(msg,type=''){
+  const t=document.createElement('div');t.className='toast'+(type?' '+type:'');t.textContent=msg;
+  document.body.appendChild(t);setTimeout(()=>t.remove(),2300);
+}
+function formatDateLabel(k){
+  const [y,m,d]=k.split('-');
+  return `${parseInt(d)}. ${MONTHS[parseInt(m)-1]} ${y}`;
+}
+function onStateChange(){
+  state.bundesland=document.getElementById('state-select').value;
+  holidayCache={};saveBundesland();render();
+}
+
+// ── View ──────────────────────────────────────────────────────────────
+function switchView(v){
+  state.view=v;state.selected=null;
+  document.getElementById('view-calendar').style.display=v==='calendar'?'':'none';
+  document.getElementById('view-stats').style.display=v==='stats'?'':'none';
+  document.getElementById('tab-calendar').className='tab'+(v==='calendar'?' active':'');
+  document.getElementById('tab-stats').className='tab'+(v==='stats'?' active':'');
+  render();
+}
+function selectDay(k){
+  state.selected=state.selected===k?null:k;
+  renderCalendar();
+  if(state.selected){setTimeout(()=>{const p=document.querySelector('.picker');if(p)p.scrollIntoView({behavior:'smooth',block:'nearest'});},100);}
+}
+function setCat(catKey){
+  const k=state.selected;if(!k)return;
+  const ex=state.data[k]||{cat:null,note:""};
+  state.data[k]={...ex,cat:ex.cat===catKey?null:catKey};
+  renderCalendar();
+}
+function saveDay(){
+  const k=state.selected;if(!k)return;
+  const ta=document.getElementById('note-input');
+  const noteVal=ta?ta.value.trim():'';
+  const ex=state.data[k]||{cat:null,note:""};
+  if(!ex.cat&&!noteVal){delete state.data[k];}
+  else{state.data[k]={cat:ex.cat||null,note:noteVal};}
+  save();state.selected=null;
+  showToast('💾 Gespeichert!');renderCalendar();
+}
+function deleteDay(){
+  const k=state.selected;if(!k)return;
+  delete state.data[k];save();state.selected=null;
+  showToast('🗑 Gelöscht!');renderCalendar();
+}
+
+// ── Render Calendar ───────────────────────────────────────────────────
+function renderCalendar(){
+  const {calYear:y,calMonth:m,selected}=state;
+  const totalDays=daysInMonth(y,m),firstDay=firstDayOfMonth(y,m);
+  const holidays=getHolidaysForYear(y);
+
+  let cells=Array(firstDay).fill(null).concat(Array.from({length:totalDays},(_,i)=>i+1));
+  while(cells.length%7!==0)cells.push(null);
+
+  let hdr='<div class="day-headers">';
+  DAYS.forEach((d,i)=>{hdr+=`<div class="day-header ${i>=5?'weekend':''}">${d}</div>`;});
+  hdr+='</div>';
+
+  let grid='<div class="grid">';
+  cells.forEach(d=>{
+    if(!d){grid+='<div class="cell empty"></div>';return;}
+    const k=key(y,m,d);
+    const entry=state.data[k];
+    const cat=entry&&entry.cat?getCat(entry.cat):null;
+    const hasNote=entry&&entry.note&&entry.note.trim().length>0;
+    const isHol=!!holidays[k];
+    const we=isWeekend(y,m,d),tod=isToday(y,m,d),sel=selected===k;
+    let bg=we?'rgba(255,255,255,0.02)':'rgba(255,255,255,0.04)';
+    let border='transparent';
+    if(sel){bg='rgba(96,165,250,0.2)';border='#60a5fa';}
+    else if(cat){bg=cat.color+'22';border=cat.color+'55';}
+    else if(isHol){bg='rgba(192,132,252,0.1)';border='rgba(192,132,252,0.35)';}
+    else if(tod){border='#a78bfa';}
+    grid+=`<div class="cell${we?' weekend':''}${tod?' today':''}${sel?' selected':''}"
+      style="background:${bg};border-color:${border}" onclick="selectDay('${k}')">
+      <div class="cell-day ${we?'weekend':''} ${tod?'today-text':''}">${d}</div>
+      ${cat?`<div class="cell-emoji">${cat.emoji}</div>`:(isHol?'<div class="cell-emoji">🎉</div>':'')}
+      ${hasNote?'<div class="cell-note-dot"></div>':''}
+    </div>`;
+  });
+  grid+='</div>';
+
+  let picker='';
+  if(selected){
+    const entry=state.data[selected]||{cat:null,note:""};
+    const isHol=holidays[selected];
+    const currentNote=(entry.note||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    let catBtns=CATS.map(c=>`
+      <button class="cat-btn ${entry.cat===c.key?'active-cat':''}"
+        style="background:${c.color}22;border-color:${c.color}55"
+        onclick="setCat('${c.key}')">
+        <span class="cat-emoji">${c.emoji}</span><span>${c.label}</span>
+      </button>`).join('');
+    catBtns+=`<button class="cat-btn delete" onclick="deleteDay()"><span class="cat-emoji">🗑</span><span>Löschen</span></button>`;
+    picker=`<div class="picker">
+      <div class="picker-date">📅 ${formatDateLabel(selected)}</div>
+      ${isHol?`<div class="picker-holiday">🎉 ${isHol}</div>`:''}
+      <div class="cat-grid">${catBtns}</div>
+      <div class="comment-label">💬 Notiz / Kommentar</div>
+      <textarea id="note-input" class="comment-box"
+        placeholder="z.B. Meeting mit Chef, Arzt um 14 Uhr...">${currentNote}</textarea>
+      <button class="save-btn" onclick="saveDay()">💾 Speichern</button>
+    </div>`;
+  }
+
+  const monthHolidays=Object.entries(holidays)
+    .filter(([k])=>{const p=k.split('-');return parseInt(p[0])===y&&parseInt(p[1])-1===m;})
+    .sort(([a],[b])=>a.localeCompare(b));
+  let holList='';
+  if(monthHolidays.length>0){
+    holList=`<div class="holiday-list">
+      <div class="holiday-list-title">🎉 Feiertage diesen Monat</div>
+      ${monthHolidays.map(([k,name])=>{
+        const d=parseInt(k.split('-')[2]);
+        return `<div class="holiday-item"><span class="holiday-name">${name}</span><span class="holiday-date">${d}. ${MONTHS[m]}</span></div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  let statsBar='<div class="month-stats">';
+  CATS.forEach(c=>{
+    let count=0;
+    for(let d=1;d<=totalDays;d++){const e=state.data[key(y,m,d)];if(e&&e.cat===c.key)count++;}
+    if(count)statsBar+=`<div class="stat-badge" style="background:${c.color}22;border-color:${c.color}44">${c.emoji} <strong>${count}</strong> ${c.label}</div>`;
+  });
+  statsBar+='</div>';
+
+  document.getElementById('view-calendar').innerHTML=`
+    <div class="month-nav">
+      <button class="nav-btn" onclick="changeMonth(-1)">‹</button>
+      <div class="month-label">${MONTHS[m]} ${y}</div>
+      <button class="nav-btn" onclick="changeMonth(1)">›</button>
+    </div>
+    ${hdr}${grid}${picker}${holList}${statsBar}`;
+}
+function changeMonth(dir){
+  let {calYear:y,calMonth:m}=state;m+=dir;
+  if(m<0){m=11;y--;}if(m>11){m=0;y++;}
+  state.calYear=y;state.calMonth=m;state.selected=null;renderCalendar();
+}
+
+// ── Render Stats ──────────────────────────────────────────────────────
+function getYearStats(y){
+  const stats={};CATS.forEach(c=>stats[c.key]=0);let total=0;
+  for(let mo=0;mo<12;mo++){const days=daysInMonth(y,mo);for(let d=1;d<=days;d++){const e=state.data[key(y,mo,d)];if(e&&e.cat){stats[e.cat]++;total++;}}}
+  return {stats,total};
+}
+function renderStats(){
+  const y=state.statsYear;const {stats,total}=getYearStats(y);
+  const holidays=getHolidaysForYear(y);
+  const totalHol=Object.keys(holidays).filter(k=>k.startsWith(y+'-')).length;
+  const totalEntries=Object.keys(state.data).length;
+
+  let html=`<div class="year-nav">
+    <button class="nav-btn" onclick="changeYear(-1)">‹</button>
+    <div class="year-label">${y}</div>
+    <button class="nav-btn" onclick="changeYear(1)">›</button>
+  </div>
+  <div style="background:rgba(192,132,252,0.1);border:1px solid rgba(192,132,252,0.3);border-radius:12px;padding:12px 16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between">
+    <span style="font-size:13px;color:#c084fc;font-weight:600">🎉 Gesetzliche Feiertage ${y}</span>
+    <span style="font-size:22px;font-weight:900;color:#c084fc">${totalHol}</span>
+  </div>`;
+
+  if(total===0){
+    html+=`<div class="empty-state"><div class="empty-emoji">📭</div>Keine Einträge für ${y}.<br>Trage Tage im Kalender ein!</div>`;
+  } else {
+    html+=`<div class="total-card"><div class="total-num">${total}</div><div class="total-label">Eingetragene Tage in ${y}</div></div>`;
+    CATS.forEach(c=>{
+      const count=stats[c.key]||0;if(!count)return;
+      const pct=Math.round((count/total)*100),pctYear=Math.round((count/365)*100);
+      html+=`<div class="stat-bar-item" style="border:1px solid ${c.color}33">
+        <div class="stat-bar-header">
+          <div class="stat-bar-left"><span class="stat-bar-emoji">${c.emoji}</span><span class="stat-bar-name">${c.label}</span></div>
+          <div class="stat-bar-right"><div class="stat-bar-count" style="color:${c.color}">${count}</div><div class="stat-bar-sub">Tage · ${pctYear}% des Jahres</div></div>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:linear-gradient(90deg,${c.color},${c.color}88)"></div></div>
+        <div class="bar-pct">${pct}% der eingetragenen Tage</div>
+      </div>`;
+    });
+    html+='<div class="section-title">Monatliche Übersicht</div><div class="month-grid">';
+    for(let mo=0;mo<12;mo++){
+      const mDays=daysInMonth(y,mo);const mStats={};let mTotal=0;
+      for(let d=1;d<=mDays;d++){const e=state.data[key(y,mo,d)];if(e&&e.cat){mStats[e.cat]=(mStats[e.cat]||0)+1;mTotal++;}}
+      let badges='';
+      CATS.forEach(c=>{if(mStats[c.key])badges+=`<span class="mbadge" style="background:${c.color}22;border-color:${c.color}44;color:#e2e8f0">${c.emoji}${mStats[c.key]}</span>`;});
+      html+=`<div class="month-card ${mTotal===0?'empty-month':''}">
+        <div class="month-card-name">${MONTHS[mo]}</div>
+        <div class="month-badges">${mTotal===0?'<span style="color:#475569;font-size:11px">–</span>':badges}</div>
+      </div>`;
+    }
+    html+='</div>';
+  }
+
+  // All entries with notes
+  const noted=Object.entries(state.data).filter(([,v])=>v.note&&v.note.trim()).sort(([a],[b])=>b.localeCompare(a));
+  if(noted.length>0){
+    html+=`<div class="section-title">📝 Alle Notizen</div>`;
+    noted.slice(0,20).forEach(([k,v])=>{
+      const cat=v.cat?getCat(v.cat):null;
+      html+=`<div style="background:#1e2130;border-radius:10px;padding:10px 12px;margin-bottom:8px;border:1px solid rgba(255,255,255,0.06)">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+          ${cat?`<span>${cat.emoji}</span>`:''}
+          <span style="font-size:12px;color:#60a5fa;font-weight:600">${formatDateLabel(k)}</span>
+          ${cat?`<span style="font-size:11px;color:${cat.color}">${cat.label}</span>`:''}
+        </div>
+        <div style="font-size:13px;color:#cbd5e1">${v.note.replace(/</g,'&lt;')}</div>
+      </div>`;
+    });
+  }
+
+  document.getElementById('view-stats').innerHTML=html;
+}
+function changeYear(dir){state.statsYear+=dir;renderStats();}
+function render(){if(state.view==='calendar')renderCalendar();else renderStats();}
+
+loadData();
+render();
+</script>
+</body>
+</html>
